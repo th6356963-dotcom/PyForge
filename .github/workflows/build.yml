@@ -1,0 +1,50 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install app dependencies (from GitHub)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install PyInstaller (from GitHub)
+        shell: bash
+        run: |
+          if ! pip install -r requirements-build.txt; then
+            echo "::warning::Building PyInstaller from GitHub failed (bootloader compile). Falling back to the PyPI wheel."
+            pip install "pyinstaller==6.11.1" "pyinstaller-hooks-contrib==2024.10"
+          fi
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build exe
+        run: python build.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PyForge-windows
+          path: dist/PyForge.exe
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/PyForge.exe
